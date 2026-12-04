@@ -4,11 +4,19 @@ param(
     [string]$Wheel,
 
     [Parameter(Mandatory)]
-    [string]$Python
+    [string]$Python,
+
+    [string]$ConfigPath
 )
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
+
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+if (-not $ConfigPath) {
+    $ConfigPath = Join-Path $repoRoot 'build-inputs.json'
+}
+$config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
 
 if (-not (Test-Path -LiteralPath $Wheel -PathType Leaf)) {
     throw "Wheel not found at $Wheel"
@@ -27,6 +35,7 @@ if (-not (Test-Path -LiteralPath $testScript -PathType Leaf)) {
 $smokeDir = Join-Path ([System.IO.Path]::GetTempPath()) "psutil-smoke-$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path $smokeDir | Out-Null
 $env:PSUTIL_WHEEL = $resolvedWheel
+$env:PSUTIL_EXPECTED_VERSION = [string]$config.psutil.version
 
 & $resolvedPython -m pip install `
     --disable-pip-version-check `
