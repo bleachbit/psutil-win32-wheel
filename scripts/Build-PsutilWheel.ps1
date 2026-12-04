@@ -74,12 +74,9 @@ function Get-NativeVersionLine {
     }
 }
 
-$config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
-foreach ($hash in @($config.psutil.sdistSha256, $config.pip.wheelSha256, $config.setuptools.wheelSha256, $config.pygtkwin.archiveSha256)) {
-    if ($hash -cnotmatch '\A[0-9a-f]{64}\z') {
-        throw "Invalid lowercase SHA256 in ${ConfigPath}: $hash"
-    }
-}
+. (Join-Path $PSScriptRoot 'BuildInputs.ps1')
+$inputs = Get-BuildInputs -ConfigPath $ConfigPath
+$config = $inputs.Config
 
 $workDir = Join-Path $BuildRoot "replica$Replica"
 if (Test-Path -LiteralPath $workDir) {
@@ -91,20 +88,14 @@ $downloadDir = Join-Path $workDir 'downloads'
 $wheelhouseDir = Join-Path $workDir 'wheelhouse'
 $runtimeDir = Join-Path $workDir 'runtime'
 $sourceRoot = Join-Path $workDir 'source'
+$sdistDir = Join-Path $workDir 'sdist'
 $distDir = Join-Path $workDir 'dist'
-foreach ($dir in @($downloadDir, $wheelhouseDir, $runtimeDir, $sourceRoot, $distDir)) {
+foreach ($dir in @($downloadDir, $wheelhouseDir, $runtimeDir, $sdistDir, $sourceRoot, $distDir)) {
     New-Item -ItemType Directory -Path $dir | Out-Null
 }
 
 $pygtkArchive = Join-Path $downloadDir $config.pygtkwin.archiveFileName
-$pipWheel = Join-Path $wheelhouseDir $config.pip.wheelFileName
-$setuptoolsWheel = Join-Path $wheelhouseDir $config.setuptools.wheelFileName
-$psutilSdist = Join-Path $downloadDir "psutil-$($config.psutil.version).tar.gz"
-
 Get-VerifiedDownload -Url $config.pygtkwin.archiveUrl -OutFile $pygtkArchive -Sha256 $config.pygtkwin.archiveSha256
-Get-VerifiedDownload -Url $config.pip.wheelUrl -OutFile $pipWheel -Sha256 $config.pip.wheelSha256
-Get-VerifiedDownload -Url $config.setuptools.wheelUrl -OutFile $setuptoolsWheel -Sha256 $config.setuptools.wheelSha256
-Get-VerifiedDownload -Url $config.psutil.sdistUrl -OutFile $psutilSdist -Sha256 $config.psutil.sdistSha256
 
 & 7z x -bso0 -bsp0 $pygtkArchive "-o$runtimeDir"
 
@@ -132,32 +123,26 @@ Copy-Item -LiteralPath $stableAbiDll -Destination (Join-Path $pythonDir 'python3
 & $python -m ensurepip --upgrade
 
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-$pipRequirements = Join-Path $workDir 'requirements-pip.txt'
-$setuptoolsRequirements = Join-Path $workDir 'requirements-setuptools.txt'
-[System.IO.File]::WriteAllText($pipRequirements, "pip==$($config.pip.version) --hash=sha256:$($config.pip.wheelSha256)`n", $utf8NoBom)
-[System.IO.File]::WriteAllText($setuptoolsRequirements, "setuptools==$($config.setuptools.version) --hash=sha256:$($config.setuptools.wheelSha256)`n", $utf8NoBom)
-
-$pipInstallArgs = @(
+$pipCommonArgs = @(
+    '--isolated',
     '--disable-pip-version-check',
     '--no-cache-dir',
-    '--no-index',
-    "--find-links=$wheelhouseDir",
-    '--only-binary', ':all:',
     '--require-hashes',
-    '--force-reinstall',
     '--no-deps'
 )
-& $python -m pip install @pipInstallArgs -r $pipRequirements
-& $python -m pip install @pipInstallArgs -r $setuptoolsRequirements
+$pipDownloadArgs = $pipCommonArgs + @('--index-url', 'https://pypi.org/simple/')
+
+& $python -m pip download @pipDownloadArgs --only-binary ':all:' --dest $wheelhouseDir -r $inputs.BootstrapRequirements
+& $python -m pip install @pipCommonArgs --no-index "--find-links=$wheelhouseDir" --only-binary ':all:' --force-reinstall -r $inputs.BootstrapRequirements
 
 $pipVersionOutput = (& $python -m pip --version).Trim()
 $installedPipVersion = ($pipVersionOutput -split '\s+')[1]
-if ($installedPipVersion -ne $config.pip.version) {
-    throw "Expected pip $($config.pip.version), got $installedPipVersion"
+if ($installedPipVersion -ne $inputs.PipVersion) {
+    throw "Expected pip $($inputs.PipVersion), got $installedPipVersion"
 }
 $installedSetuptoolsVersion = (& $python -c 'import setuptools; print(setuptools.__version__)').Trim()
-if ($installedSetuptoolsVersion -ne $config.setuptools.version) {
-    throw "Expected setuptools $($config.setuptools.version), got $installedSetuptoolsVersion"
+if ($installedSetuptoolsVersion -ne $inputs.SetuptoolsVersion) {
+    throw "Expected setuptools $($inputs.SetuptoolsVersion), got $installedSetuptoolsVersion"
 }
 Write-Host "pip: $installedPipVersion"
 Write-Host "setuptools: $installedSetuptoolsVersion"
@@ -170,6 +155,15 @@ $libsDir = Join-Path $pythonDir 'libs'
 New-Item -ItemType Directory -Force -Path $libsDir | Out-Null
 Copy-Item -LiteralPath $stableAbiLib -Destination (Join-Path $libsDir 'python3.lib') -Force
 
+# pip prepares sdist metadata while downloading. Without build isolation it
+# uses the pinned setuptools instead of fetching an unhashed one.
+& $python -m pip download @pipDownloadArgs --no-binary ':all:' --no-build-isolation --dest $sdistDir -r $inputs.PsutilRequirements
+$psutilSdist = Join-Path $sdistDir "psutil-$($inputs.PsutilVersion).tar.gz"
+if (@(Get-ChildItem -LiteralPath $sdistDir -File).Count -ne 1 -or
+    -not (Test-Path -LiteralPath $psutilSdist -PathType Leaf)) {
+    throw "Expected only $psutilSdist in $sdistDir"
+}
+
 Push-Location $sourceRoot
 try {
     & tar -xf $psutilSdist
@@ -177,7 +171,7 @@ try {
 finally {
     Pop-Location
 }
-$sourceDir = Join-Path $sourceRoot "psutil-$($config.psutil.version)"
+$sourceDir = Join-Path $sourceRoot "psutil-$($inputs.PsutilVersion)"
 if (-not (Test-Path -LiteralPath $sourceDir -PathType Container)) {
     throw "Extracted psutil source not found at $sourceDir"
 }
@@ -244,7 +238,7 @@ if ($wheelFiles.Count -ne 1) {
     throw "Expected exactly one psutil wheel in $distDir, found $($wheelFiles.Count)"
 }
 $wheel = $wheelFiles[0]
-$expectedWheelName = [string]$config.psutil.expectedWheelFileName
+$expectedWheelName = $inputs.WheelName
 if ($wheel.Name -ne $expectedWheelName) {
     throw "Expected wheel $expectedWheelName, got $($wheel.Name)"
 }
@@ -276,6 +270,10 @@ if ($env:GITHUB_SERVER_URL -and $env:GITHUB_REPOSITORY -and $env:GITHUB_RUN_ID) 
     $workflowRunUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
 }
 
+$bootstrapHashLines = @(Get-ChildItem -LiteralPath $wheelhouseDir -File | Sort-Object Name | ForEach-Object {
+    "Bootstrap wheel: $($_.Name) $(Get-FileSha256 $_.FullName)"
+})
+
 $buildInfoFile = Join-Path $workDir "BUILD-INFO.replica$Replica.txt"
 $buildInfoLines = @(
     "Replica: $Replica"
@@ -303,9 +301,8 @@ $buildInfoLines = @(
     "_LINK_: $env:_LINK_"
     "pygtkwin release: $($config.pygtkwin.releaseTag)"
     "pygtkwin archive SHA256: $($config.pygtkwin.archiveSha256)"
-    "pip wheel SHA256: $($config.pip.wheelSha256)"
-    "setuptools wheel SHA256: $($config.setuptools.wheelSha256)"
-    "psutil sdist SHA256: $($config.psutil.sdistSha256)"
+    $bootstrapHashLines
+    "psutil sdist: $(Split-Path -Leaf $psutilSdist) $(Get-FileSha256 $psutilSdist)"
     "Wheel filename: $expectedWheelName"
     "Wheel SHA256: $wheelHash"
 )

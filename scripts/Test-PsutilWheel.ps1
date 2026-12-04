@@ -16,7 +16,8 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $ConfigPath) {
     $ConfigPath = Join-Path $repoRoot 'build-inputs.json'
 }
-$config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
+. (Join-Path $PSScriptRoot 'BuildInputs.ps1')
+$inputs = Get-BuildInputs -ConfigPath $ConfigPath
 
 if (-not (Test-Path -LiteralPath $Wheel -PathType Leaf)) {
     throw "Wheel not found at $Wheel"
@@ -33,7 +34,7 @@ if (-not (Test-Path -LiteralPath $testScript -PathType Leaf)) {
 }
 
 $env:PSUTIL_WHEEL = $resolvedWheel
-$env:PSUTIL_EXPECTED_VERSION = [string]$config.psutil.version
+$env:PSUTIL_EXPECTED_VERSION = $inputs.PsutilVersion
 
 & $resolvedPython -m pip install `
     --disable-pip-version-check `

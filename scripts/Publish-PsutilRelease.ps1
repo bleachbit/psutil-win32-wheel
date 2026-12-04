@@ -38,8 +38,9 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $ConfigPath) {
     $ConfigPath = Join-Path $repoRoot 'build-inputs.json'
 }
-$config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
-$expectedWheelName = [string]$config.psutil.expectedWheelFileName
+. (Join-Path $PSScriptRoot 'BuildInputs.ps1')
+$inputs = Get-BuildInputs -ConfigPath $ConfigPath
+$expectedWheelName = $inputs.WheelName
 
 if ($Tag -cnotmatch '\Av[0-9]{4}-[0-9]{2}-[0-9]{2}(-r[0-9]+)?\z') {
     throw "Tag $Tag is not a date-based release tag like v2026-11-24 or v2026-11-24-r2"
