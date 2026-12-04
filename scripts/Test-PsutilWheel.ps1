@@ -32,8 +32,6 @@ if (-not (Test-Path -LiteralPath $testScript -PathType Leaf)) {
     throw "Smoke test script not found at $testScript"
 }
 
-$smokeDir = Join-Path ([System.IO.Path]::GetTempPath()) "psutil-smoke-$([guid]::NewGuid().ToString('N'))"
-New-Item -ItemType Directory -Path $smokeDir | Out-Null
 $env:PSUTIL_WHEEL = $resolvedWheel
 $env:PSUTIL_EXPECTED_VERSION = [string]$config.psutil.version
 
@@ -46,11 +44,5 @@ $env:PSUTIL_EXPECTED_VERSION = [string]$config.psutil.version
     --only-binary ':all:' `
     $resolvedWheel
 
-Push-Location $smokeDir
-try {
-    & $resolvedPython $testScript
-}
-finally {
-    Pop-Location
-    Remove-Item -LiteralPath $smokeDir -Recurse -Force -ErrorAction SilentlyContinue
-}
+# -I keeps scripts/ off sys.path so psutil comes from the installed wheel
+& $resolvedPython -I $testScript
