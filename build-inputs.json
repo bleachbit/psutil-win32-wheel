@@ -3,9 +3,9 @@
     "wheelTag": "cp37-abi3-win32"
   },
   "pygtkwin": {
-    "releaseTag": "v2026-10-13",
-    "archiveUrl": "https://github.com/bleachbit/pygtkwin/releases/download/v2026-10-13/gtk3.24-x86-windows.7z",
-    "archiveSha256": "d3fd28959ab69ceb185a3f22cfe03bd6f00ab4f7e896621b850e377913a992f3",
+    "releaseTag": "v2026-12-01",
+    "archiveUrl": "https://github.com/bleachbit/pygtkwin/releases/download/v2026-12-01/gtk3.24-x86-windows.7z",
+    "archiveSha256": "b49f62b2e66bae23c20d18b1c6df6a46d46541b5afb5c3fddb75eaf6f3245637",
     "archiveFileName": "gtk3.24-x86-windows.7z"
   }
 }
