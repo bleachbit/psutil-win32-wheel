@@ -41,7 +41,7 @@ if (-not $ConfigPath) {
 $config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
 $expectedWheelName = [string]$config.psutil.expectedWheelFileName
 
-if ($Tag -notmatch '^v\d{4}-\d{2}-\d{2}(-r\d+)?$') {
+if ($Tag -cnotmatch '\Av[0-9]{4}-[0-9]{2}-[0-9]{2}(-r[0-9]+)?\z') {
     throw "Tag $Tag is not a date-based release tag like v2026-11-24 or v2026-11-24-r2"
 }
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {

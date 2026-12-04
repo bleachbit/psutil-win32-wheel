@@ -76,7 +76,7 @@ function Get-NativeVersionLine {
 
 $config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
 foreach ($hash in @($config.psutil.sdistSha256, $config.pip.wheelSha256, $config.setuptools.wheelSha256, $config.pygtkwin.archiveSha256)) {
-    if ($hash -notmatch '^[0-9a-f]{64}$') {
+    if ($hash -cnotmatch '\A[0-9a-f]{64}\z') {
         throw "Invalid lowercase SHA256 in ${ConfigPath}: $hash"
     }
 }
