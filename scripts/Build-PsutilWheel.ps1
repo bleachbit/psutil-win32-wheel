@@ -233,6 +233,7 @@ Write-Host "_LINK_: $env:_LINK_"
 & $python -m pip wheel `
     --disable-pip-version-check `
     --no-cache-dir `
+    --no-index `
     --no-deps `
     --no-build-isolation `
     --wheel-dir $distDir `
