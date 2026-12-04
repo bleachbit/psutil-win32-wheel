@@ -19,8 +19,9 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $ConfigPath) {
     $ConfigPath = Join-Path $repoRoot 'build-inputs.json'
 }
-$config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
-$expectedWheelName = [string]$config.psutil.expectedWheelFileName
+. (Join-Path $PSScriptRoot 'BuildInputs.ps1')
+$inputs = Get-BuildInputs -ConfigPath $ConfigPath
+$expectedWheelName = $inputs.WheelName
 
 if (-not (Test-Path -LiteralPath $ArtifactsDir -PathType Container)) {
     throw "Artifacts directory not found at $ArtifactsDir"
@@ -77,7 +78,7 @@ if ($stagedFiles.Count -ne 3) {
 
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 $notesLines = @(
-    "psutil $($config.psutil.version) 32-bit Windows wheel"
+    "psutil $($inputs.PsutilVersion) 32-bit Windows wheel"
     ''
     "Wheel: ``$expectedWheelName``"
     "SHA256: ``$actualHash``"

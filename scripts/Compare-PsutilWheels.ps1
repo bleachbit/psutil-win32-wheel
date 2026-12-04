@@ -19,8 +19,9 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $ConfigPath) {
     $ConfigPath = Join-Path $repoRoot 'build-inputs.json'
 }
-$config = Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json
-$expectedWheelName = [string]$config.psutil.expectedWheelFileName
+. (Join-Path $PSScriptRoot 'BuildInputs.ps1')
+$inputs = Get-BuildInputs -ConfigPath $ConfigPath
+$expectedWheelName = $inputs.WheelName
 
 if (-not (Test-Path -LiteralPath $ArtifactsDir -PathType Container)) {
     throw "Artifacts directory not found at $ArtifactsDir"

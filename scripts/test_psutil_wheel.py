@@ -13,7 +13,7 @@ import zipfile
 import psutil
 
 
-EXPECTED_VERSION = "7.2.2"
+EXPECTED_VERSION = os.environ.get("PSUTIL_EXPECTED_VERSION")
 WHEEL_PATH = os.environ.get("PSUTIL_WHEEL")
 
 
@@ -60,7 +60,8 @@ class PsutilWheelSmokeTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    if not WHEEL_PATH:
-        print("PSUTIL_WHEEL is not set", file=sys.stderr)
-        sys.exit(2)
+    for name, value in (("PSUTIL_WHEEL", WHEEL_PATH), ("PSUTIL_EXPECTED_VERSION", EXPECTED_VERSION)):
+        if not value:
+            print(f"{name} is not set", file=sys.stderr)
+            sys.exit(2)
     unittest.main(verbosity=2)
