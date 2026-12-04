@@ -4,7 +4,7 @@ Reproducible 32-bit Windows wheel builds of psutil for BleachBit.
 
 The psutil version is pinned in `requirements-psutil.txt`.
 
-Upstream psutil does not publish current 32-bit Windows wheels. This repository builds one from the pinned psutil source distribution using the 32-bit Python runtime from `bleachbit/pygtkwin` and the MSVC toolchain on the GitHub `windows-2025` runner.
+Upstream psutil does not publish current 32-bit Windows wheels. This repository builds one from the pinned psutil source distribution using the 32-bit Python runtime from `bleachbit/pygtkwin` and the MSVC toolchain on GitHub's Windows runner.
 
 ## Supply chain properties
 
@@ -27,7 +27,7 @@ Upstream psutil does not publish current 32-bit Windows wheels. This repository 
 
 Each release contains exactly:
 
-- `psutil-<version>-cp37-abi3-win32.whl`
+- `psutil-<version>-<wheelTag>.whl`, with `wheelTag` from `build-inputs.json`
 - `SHA256SUMS.txt`
 - `BUILD-INFO.txt`
 
