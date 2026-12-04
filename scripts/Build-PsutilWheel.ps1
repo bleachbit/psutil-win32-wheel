@@ -186,9 +186,9 @@ $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.e
 if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
     throw "vswhere not found at $vswhere"
 }
-$vsPath = (& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
-$vsVersion = (& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationVersion).Trim()
-$vsDisplayName = (& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property displayName).Trim()
+$vsPath = ([string](& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath)).Trim()
+$vsVersion = ([string](& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationVersion)).Trim()
+$vsDisplayName = ([string](& $vswhere -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property displayName)).Trim()
 if (-not $vsPath) {
     throw 'No Visual Studio installation with the x86/x64 C++ tools was found'
 }
