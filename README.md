@@ -2,14 +2,19 @@
 
 Reproducible 32-bit Windows wheel builds of psutil for BleachBit.
 
-Current artifact: `psutil-7.2.2-cp37-abi3-win32.whl`
+The psutil version is pinned in `requirements-psutil.txt`.
 
-Upstream psutil does not publish current 32-bit Windows wheels. This repository builds one from the pinned psutil source distribution using the 32-bit Python runtime from `bleachbit/pygtkwin` and the MSVC toolchain on the GitHub `windows-2025` runner.
+Upstream psutil does not publish current 32-bit Windows wheels. This repository builds one from the pinned psutil source distribution using the 32-bit Python runtime from `bleachbit/pygtkwin` and the MSVC toolchain on GitHub's Windows runner.
 
 ## Supply chain properties
 
-- Downloaded package and Python runtime inputs are pinned by URL and SHA256 in `build-inputs.json`.
+- psutil, pip and setuptools are pinned by version and SHA256 in
+  `requirements-psutil.txt` and `requirements-bootstrap.txt`, and pip
+  downloads them in hash-checking mode. Dependabot bumps these pins.
+- The Python runtime is pinned by URL and SHA256 in `build-inputs.json`.
 - pip and setuptools are bootstrapped only from pinned, hash-verified wheels.
+  The psutil sdist is fetched without build isolation, so preparing its
+  metadata uses the pinned setuptools.
 - External GitHub Actions are pinned by full commit SHA. The reusable replica
   workflow comes from the same commit as the caller.
 - Two separate Windows jobs must produce bit-for-bit identical wheels. Each
@@ -22,7 +27,7 @@ Upstream psutil does not publish current 32-bit Windows wheels. This repository 
 
 Each release contains exactly:
 
-- `psutil-7.2.2-cp37-abi3-win32.whl`
+- `psutil-<version>-<wheelTag>.whl`, with `wheelTag` from `build-inputs.json`
 - `SHA256SUMS.txt`
 - `BUILD-INFO.txt`
 

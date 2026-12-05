@@ -12,8 +12,9 @@ on:
 permissions:
   contents: read
 
+# Only PRs cancel; tagging needs a finished main run for the tagged commit
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -103,34 +104,10 @@ jobs:
           persist-credentials: false
 
       - name: Require a protected tag on a green main commit
-        shell: bash
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          if [[ "$GITHUB_REF_PROTECTED" != true ]]; then
-            echo '::error::The release tag must be covered by an active GitHub ruleset.'
-            exit 1
-          fi
-
-          tag_commit=$(git rev-parse --verify "${GITHUB_REF}^{commit}")
-          event_commit=$(git rev-parse --verify "${GITHUB_SHA}^{commit}")
-          if [[ "$tag_commit" != "$event_commit" ]]; then
-            echo '::error::The release tag no longer points to the triggering commit.'
-            exit 1
-          fi
-          if ! git merge-base --is-ancestor "$tag_commit" HEAD; then
-            echo '::error::The release tag must point to a commit on main.'
-            exit 1
-          fi
-
-          passed_run=$(gh run list --repo "$GITHUB_REPOSITORY" \
-            --workflow build-psutil-win32.yaml --branch main --commit "$tag_commit" \
-            --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
-          if [[ -z "$passed_run" ]]; then
-            echo '::error::The tagged commit has no successful build workflow run from a push to main.'
-            exit 1
-          fi
-          echo "Tagged commit $tag_commit passed main build run $passed_run."
+        run: ./scripts/Test-ReleaseTag.ps1 -Ref $env:GITHUB_REF -Sha $env:GITHUB_SHA -Repository $env:GITHUB_REPOSITORY -RefProtected $env:GITHUB_REF_PROTECTED
 
   release:
     name: Publish immutable release

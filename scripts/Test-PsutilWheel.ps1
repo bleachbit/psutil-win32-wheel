@@ -4,11 +4,20 @@ param(
     [string]$Wheel,
 
     [Parameter(Mandatory)]
-    [string]$Python
+    [string]$Python,
+
+    [string]$ConfigPath
 )
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
+
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+if (-not $ConfigPath) {
+    $ConfigPath = Join-Path $repoRoot 'build-inputs.json'
+}
+. (Join-Path $PSScriptRoot 'BuildInputs.ps1')
+$inputs = Get-BuildInputs -ConfigPath $ConfigPath
 
 if (-not (Test-Path -LiteralPath $Wheel -PathType Leaf)) {
     throw "Wheel not found at $Wheel"
@@ -24,9 +33,8 @@ if (-not (Test-Path -LiteralPath $testScript -PathType Leaf)) {
     throw "Smoke test script not found at $testScript"
 }
 
-$smokeDir = Join-Path ([System.IO.Path]::GetTempPath()) "psutil-smoke-$([guid]::NewGuid().ToString('N'))"
-New-Item -ItemType Directory -Path $smokeDir | Out-Null
 $env:PSUTIL_WHEEL = $resolvedWheel
+$env:PSUTIL_EXPECTED_VERSION = $inputs.PsutilVersion
 
 & $resolvedPython -m pip install `
     --disable-pip-version-check `
@@ -37,11 +45,5 @@ $env:PSUTIL_WHEEL = $resolvedWheel
     --only-binary ':all:' `
     $resolvedWheel
 
-Push-Location $smokeDir
-try {
-    & $resolvedPython $testScript
-}
-finally {
-    Pop-Location
-    Remove-Item -LiteralPath $smokeDir -Recurse -Force -ErrorAction SilentlyContinue
-}
+# -I keeps scripts/ off sys.path so psutil comes from the installed wheel
+& $resolvedPython -I $testScript
