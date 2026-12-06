@@ -225,6 +225,7 @@ Write-Host "SOURCE_DATE_EPOCH: $env:SOURCE_DATE_EPOCH"
 Write-Host "_LINK_: $env:_LINK_"
 
 & $python -m pip wheel `
+    --isolated `
     --disable-pip-version-check `
     --no-cache-dir `
     --no-index `

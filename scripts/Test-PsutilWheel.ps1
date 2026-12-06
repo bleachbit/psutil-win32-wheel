@@ -37,6 +37,7 @@ $env:PSUTIL_WHEEL = $resolvedWheel
 $env:PSUTIL_EXPECTED_VERSION = $inputs.PsutilVersion
 
 & $resolvedPython -m pip install `
+    --isolated `
     --disable-pip-version-check `
     --no-cache-dir `
     --no-index `
